@@ -40,12 +40,11 @@ class MainActivity : ComponentActivity() {
                 state = state,
                 homeSignal = homeSignal.intValue,
                 onLaunch = { app, bounds -> launchApp(view, app, bounds) },
-                onDrawerBlur = ::setDrawerBlur,
+                onOverlayBlur = ::setOverlayBlur,
             )
         }
     }
 
-    /** Pressing Home while already on the launcher closes the drawer. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         homeSignal.intValue++
@@ -53,19 +52,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        // UI_HIDDEN fires every time an app opens, so keep the icons then.
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) repository.trimCache()
     }
 
-    /** Called only when the drawer opens or closes, never per frame. */
-    private fun setDrawerBlur(open: Boolean) {
-        val radius = if (open && windowManager.isCrossWindowBlurEnabled) BLUR_RADIUS_PX else 0
+    private fun setOverlayBlur(open: Boolean) {
+        val radius = if (open && windowManager.isCrossWindowBlurEnabled) 60 else 0
         window.setBackgroundBlurRadius(radius)
     }
 
-    /** [bounds] are relative to [view]. */
+    /** [bounds] are relative to [view]; the app window is revealed from them. */
     private fun launchApp(view: View, app: AppEntry, bounds: Rect) {
-        val options = ActivityOptions.makeScaleUpAnimation(
+        val options = ActivityOptions.makeClipRevealAnimation(
             view, bounds.left, bounds.top, bounds.width(), bounds.height(),
         )
         val origin = IntArray(2).also(view::getLocationOnScreen)
@@ -77,9 +74,5 @@ class MainActivity : ComponentActivity() {
         } catch (_: SecurityException) {
             Toast.makeText(this, "Not allowed to open this app", Toast.LENGTH_SHORT).show()
         }
-    }
-
-    private companion object {
-        const val BLUR_RADIUS_PX = 60
     }
 }

@@ -4,27 +4,24 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlin.math.sign
-import kotlin.math.sin
 
-/** Renders any app icon into a continuous-corner squircle (superellipse). */
-class IconRenderer(private val size: Int) {
-    private val mask = squircle(size.toFloat())
+/**
+ * Bakes the 16dp rounded mask and the top-light edge into the bitmap,
+ * so neither costs anything per frame.
+ */
+class IconRenderer(private val size: Int, private val density: Float) {
 
     fun render(drawable: Drawable): Bitmap {
         val square = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(square)
         if (drawable is AdaptiveIconDrawable) {
-            // Layers are 108dp with a 72dp visible area, so overdraw by 25% per side.
             val inset = size / 4
             listOfNotNull(drawable.background, drawable.foreground).forEach {
                 it.setBounds(-inset, -inset, size + inset, size + inset)
@@ -38,29 +35,28 @@ class IconRenderer(private val size: Int) {
         }
 
         val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val target = Canvas(output)
+        val corner = 16f * density
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = BitmapShader(square, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         }
-        Canvas(output).drawPath(mask, paint)
-        square.recycle()
-        output.prepareToDraw() // Upload to the GPU before the first frame needs it.
-        return output
-    }
+        target.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), corner, corner, fill)
 
-    private fun squircle(side: Float): Path = Path().apply {
-        val radius = side / 2f
-        val exponent = 2f / 5f
-        fun curve(value: Float) = radius + radius * sign(value) * abs(value).pow(exponent)
-        for (step in 0 until STEPS) {
-            val angle = (2.0 * Math.PI * step / STEPS).toFloat()
-            val x = curve(cos(angle))
-            val y = curve(sin(angle))
-            if (step == 0) moveTo(x, y) else lineTo(x, y)
+        val width = 0.5f * density
+        val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = width
+            shader = LinearGradient(
+                0f, 0f, 0f, size.toFloat(),
+                Color.argb(64, 255, 255, 255), Color.argb(0, 255, 255, 255),
+                Shader.TileMode.CLAMP,
+            )
         }
-        close()
-    }
+        val half = width / 2
+        target.drawRoundRect(RectF(half, half, size - half, size - half), corner, corner, edge)
 
-    private companion object {
-        const val STEPS = 180
+        square.recycle()
+        output.prepareToDraw()
+        return output
     }
 }

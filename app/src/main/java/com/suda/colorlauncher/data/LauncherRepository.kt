@@ -31,7 +31,10 @@ class LauncherRepository(private val context: Context) {
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
     private val density = context.resources.displayMetrics.densityDpi
     private val renderer =
-        IconRenderer((ICON_DP * context.resources.displayMetrics.density).roundToInt())
+        IconRenderer(
+            (ICON_DP * context.resources.displayMetrics.density).roundToInt(),
+            context.resources.displayMetrics.density,
+        )
 
     private val cache = object : LruCache<String, Bitmap>(
         minOf(Runtime.getRuntime().maxMemory() / 8, MAX_CACHE_BYTES).toInt(),
@@ -113,7 +116,10 @@ class LauncherRepository(private val context: Context) {
         val component = info.componentName
         val key = "${component.packageName}/${component.className}/${info.user.hashCode()}"
         val bitmap = cache.get(key) ?: renderIcon(info).also { cache.put(key, it) }
-        return AppEntry(key, info.label.toString(), component, info.user, bitmap.asImageBitmap())
+        return AppEntry(
+            key, info.label.toString(), component, info.user, bitmap.asImageBitmap(),
+            info.applicationInfo.category,
+        )
     }
 
     private fun renderIcon(info: LauncherActivityInfo): Bitmap {
@@ -146,7 +152,7 @@ class LauncherRepository(private val context: Context) {
     }
 
     private companion object {
-        const val ICON_DP = 60
+        const val ICON_DP = 56
         const val DOCK_SIZE = 4
         const val MAX_CACHE_BYTES = 48L * 1024 * 1024
     }

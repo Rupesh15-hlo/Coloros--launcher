@@ -9,27 +9,25 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-private const val PRESSED = 0.92f
+private const val PRESSED = 0.88f
 
-/** Press-to-shrink with a glowing edge and a spring release. */
+/** Shrinks on press with a radial glow behind, then springs back. */
 fun Modifier.livingFlowPress(onClick: () -> Unit): Modifier = composed {
     val scale = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
     val click by rememberUpdatedState(onClick)
-    val motion = remember { spring<Float>(dampingRatio = 0.62f, stiffness = 420f) }
+    val motion = remember { spring<Float>(dampingRatio = 0.58f, stiffness = 380f) }
 
     semantics {
         role = Role.Button
@@ -45,19 +43,22 @@ fun Modifier.livingFlowPress(onClick: () -> Unit): Modifier = composed {
                 onTap = { click() },
             )
         }
+        .drawBehind {
+            val glow = ((1f - scale.value) / (1f - PRESSED)).coerceIn(0f, 1f)
+            if (glow > 0f) {
+                val radius = size.minDimension * 0.65f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(Color.White.copy(alpha = 0.45f * glow), Color.Transparent),
+                        center = center,
+                        radius = radius,
+                    ),
+                    radius = radius,
+                )
+            }
+        }
         .graphicsLayer {
             scaleX = scale.value
             scaleY = scale.value
-        }
-        .drawWithContent {
-            drawContent()
-            val glow = ((1f - scale.value) / (1f - PRESSED)).coerceIn(0f, 1f)
-            if (glow > 0f) {
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.55f * glow),
-                    cornerRadius = CornerRadius(20.dp.toPx()),
-                    style = Stroke(1.5.dp.toPx()),
-                )
-            }
         }
 }
